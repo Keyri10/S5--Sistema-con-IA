@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html class="light" lang="es">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Analizador de documentos IA</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect"/>
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+          tailwind.config = {
+            darkMode: "class",
+            theme: {
+              extend: {
+                colors: {
+                  "primary": "#2c5bb6",
+                  "primary-dim": "#1b4fa9",
+                  "primary-container": "#759efd",
+                  "on-primary": "#f9f8ff",
+                  "secondary-container": "#cfe6f2",
+                  "on-secondary-container": "#40555f",
+                  "surface": "#f8f9fa",
+                  "on-surface": "#2d3335",
+                  "on-surface-variant": "#5a6062",
+                  "surface-container-low": "#f1f4f5",
+                  "outline-variant": "#adb3b5",
+                  "tertiary": "#006b5f",
+                  "tertiary-container": "#a2ffed"
+                },
+                fontFamily: {
+                  "headline": ["Manrope"],
+                  "body": ["Inter"]
+                },
+                borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+              },
+            },
+          }
+    </script>
+    <style>
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+
+<body class="bg-surface font-body text-on-surface">
+    <header class="w-full top-0 sticky z-40 bg-[#f8f9fa] border-b border-[#ebeef0]">
+        <div class="flex items-center justify-between px-6 py-4 w-full max-w-screen-xl mx-auto">
+            <div class="flex items-center gap-4">
+                <span class="material-symbols-outlined text-primary">menu</span>
+                <h1 class="font-headline font-bold text-xl">Analizador de documentos</h1>
+            </div>
+            <div class="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center overflow-hidden border-2 border-white">
+                <img alt="User" src="https://ui-avatars.com/api/?name=Admin&background=759efd&color=fff"/>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-screen-xl mx-auto px-6 pt-12 pb-32">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            
+            <div class="lg:col-span-5 space-y-8">
+                <header class="space-y-2">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-xs font-bold tracking-widest uppercase">Inteligencia Editorial</span>
+                    <h2 class="font-headline text-4xl font-extrabold tracking-tight text-on-surface leading-tight">
+                        Analizador de documentos académicos
+                    </h2>
+                    <p class="text-on-surface-variant leading-relaxed">
+                        Sube documentos y obtén análisis estructurado con IA.
+                    </p>
+                </header>
+
+                <div onclick="document.getElementById('fileInput').click()" 
+                     class="group relative bg-surface-container-low rounded-xl border-2 border-dashed border-outline-variant/20 p-10 transition-all duration-300 hover:bg-secondary-container/30 hover:border-primary/40 text-center cursor-pointer">
+                    <input type="file" id="fileInput" class="hidden" onchange="updateFileName()">
+                    <div class="flex flex-col items-center gap-4">
+                        <div class="w-16 h-16 rounded-full bg-surface-container-lowest flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform">
+                            <span class="material-symbols-outlined text-primary text-4xl">upload_file</span>
+                        </div>
+                        <div class="space-y-1">
+                            <p id="fileNameDisplay" class="font-headline font-bold text-lg text-on-surface">Seleccionar archivo</p>
+                            <p class="text-sm text-on-surface-variant">Arrastra y suelta tu archivo aquí</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="uploadFile()" class="w-full bg-primary text-on-primary py-5 px-8 rounded-xl font-headline font-bold text-lg shadow-lg hover:bg-primary-dim active:scale-95 transition-all flex items-center justify-center gap-3">
+                    <span class="material-symbols-outlined">analytics</span>
+                    Procesar documento
+                </button>
+
+                <div class="flex flex-wrap gap-2 pt-4">
+                    <span class="bg-surface-container-low px-4 py-1.5 rounded-full text-xs font-medium text-on-surface-variant flex items-center gap-2">
+                        <span class="material-symbols-outlined text-[16px]">check_circle</span> Formatos: PDF, Word, TXT
+                    </span>
+                </div>
+            </div>
+
+            <div class="lg:col-span-7">
+                <div class="glass-card rounded-xl border border-white/40 shadow-2xl p-8 h-full flex flex-col min-h-[500px]">
+                    <div class="flex items-center justify-between mb-8">
+                        <h3 class="font-headline text-2xl font-bold text-on-surface flex items-center gap-3">
+                            <span class="material-symbols-outlined text-primary">description</span>
+                            Resultado
+                        </h3>
+                    </div>
+                    
+                    <div class="flex-1 overflow-y-auto">
+                        <p class="text-xs font-bold uppercase tracking-widest text-primary mb-3">Salida estructurada del sistema:</p>
+                        <div id="resultContainer" class="bg-surface-container-low p-6 rounded-lg border border-outline-variant/10 min-h-[300px]">
+                            <pre id="result" class="text-on-surface leading-relaxed font-mono text-sm">Aquí aparecerá el resultado...</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // Función para mostrar el nombre del archivo seleccionado
+        function updateFileName() {
+            const input = document.getElementById('fileInput');
+            const display = document.getElementById('fileNameDisplay');
+            if (input.files.length > 0) {
+                display.innerText = input.files[0].name;
+                display.classList.add('text-primary');
+            }
+        }
+
+        // Lógica de conexión con el servidor
+        async function uploadFile() {
+            const fileInput = document.getElementById("fileInput");
+            const resultBox = document.getElementById("result");
+
+            const file = fileInput.files[0];
+
+            if (!file) {
+                alert("Por favor, selecciona un archivo primero.");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            resultBox.innerText = "Procesando documento con IA... por favor espera.";
+            resultBox.classList.add('animate-pulse');
+
+            try {
+                // Cambia esta URL si tu servidor está en otro puerto o dirección
+                const response = await fetch("http://127.0.0.1:8000/upload", {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error("Error en la respuesta del servidor");
+
+                const data = await response.json();
+
+                resultBox.classList.remove('animate-pulse');
+                // Mostramos el JSON formateado de forma bonita
+                resultBox.innerText = JSON.stringify(data, null, 2);
+
+            } catch (error) {
+                resultBox.classList.remove('animate-pulse');
+                resultBox.innerText = "Error: " + error.message;
+                resultBox.classList.add('text-red-500');
+            }
+        }
+    </script>
+</body>
+</html>
