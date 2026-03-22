@@ -9,15 +9,16 @@ from pypdf import PdfReader
 import tempfile
 import json
 
-# 🔐 ENV
+# Variables de Entorno
 load_dotenv()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
+# Inicialización del cliente de Groq
 client = Groq(api_key=GROQ_API_KEY)
 
 app = FastAPI()
 
-# 🔥 CORS
+#Configuración de CORS para que tu HTML pueda comunicarse con el servidor
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -26,7 +27,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 🔹 MODELOS
+# MODELOS DE DATOS
 class ToolTrace(BaseModel):
     tool: str
     reason: str
@@ -42,7 +43,7 @@ class ResponseModel(BaseModel):
     clarifying_questions: List[str]
     tool_trace: List[ToolTrace]
 
-# 🛠 TOOL 1: extractor real (TXT + PDF)
+# 🛠 TOOL 1: Extractor de texto 
 async def extract_text(file: UploadFile):
     content = await file.read()
 
@@ -56,107 +57,110 @@ async def extract_text(file: UploadFile):
 
         reader = PdfReader(tmp_path)
         text = ""
-
         for page in reader.pages:
             text += page.extract_text() or ""
-
+        
+    
+        os.unlink(tmp_path)
         return text.strip()
 
     else:
-        raise Exception("Tipo de archivo no soportado")
+        raise Exception("Formato de archivo no compatible. Usa PDF o TXT.")
 
-# 🛠 TOOL 2: clasificador
+# 🛠 TOOL 2: Clasificador lógico simple
 def classify_document(text: str):
-    if "solicitud" in text.lower() or "constancia" in text.lower():
+    text_lower = text.lower()
+    if "solicitud" in text_lower or "constancia" in text_lower or "universidad" in text_lower:
         return "academic_document"
     return "unknown"
 
-# 🛠 TOOL 3: LLM REAL (Groq)
+# 🛠 TOOL 3: Extracción Estructurada con LLM 
 def extract_with_groq(text: str):
     prompt = f"""
-    Devuelve SOLO JSON válido, sin texto adicional, sin explicaciones y sin usar ```.
+    Extrae la información del siguiente texto y devuélvela estrictamente en formato JSON.
+    Campos requeridos: remitente, destinatario, fecha, asunto.
+    Si un campo no se encuentra, usa "No especificado".
 
-    Formato:
-    {{
-        "remitente": "",
-        "destinatario": "",
-        "fecha": "",
-        "asunto": ""
-    }}
-
-    Texto:
+    Texto a analizar:
     {text}
     """
 
+    # Forzamos a la IA a responder con un Objeto JSON puro
     response = client.chat.completions.create(
         model="llama-3.1-8b-instant",
         messages=[
+            {"role": "system", "content": "Eres un extractor de datos experto que solo responde en formato JSON."},
             {"role": "user", "content": prompt}
-        ]
+        ],
+        response_format={"type": "json_object"}
     )
 
     return response.choices[0].message.content
 
-# 🔹 ENDPOINT
+# ENDPOINT PRINCIPAL
 @app.post("/upload", response_model=ResponseModel)
 async def upload_file(file: UploadFile = File(...)):
-
     tool_trace = []
-
+    
     try:
-        # TOOL 1
+        #  Extracción de texto
         text = await extract_text(file)
+        if not text:
+            raise Exception("El documento parece estar vacío o no es legible.")
+            
         tool_trace.append({
             "tool": "extract_text",
-            "reason": "Extraer texto del archivo (PDF/TXT)",
+            "reason": "Lectura de contenido del archivo",
             "success": True
         })
 
-        # TOOL 2
+        # Clasificación
         doc_type = classify_document(text)
         tool_trace.append({
             "tool": "classify_document",
-            "reason": "Clasificar documento",
+            "reason": f"Documento identificado como: {doc_type}",
             "success": True
         })
 
+        # Manejo de documentos no reconocidos
         if doc_type == "unknown":
             return {
                 "status": "needs_review",
                 "document_type": "unknown",
-                "summary": "Documento incompleto.",
+                "summary": "El sistema no pudo clasificar el documento automáticamente.",
                 "extracted_data": {},
-                "warnings": ["No se pudo clasificar"],
+                "warnings": ["Clasificación incierta"],
                 "needs_clarification": True,
                 "clarifying_questions": [
-                    "¿Qué tipo de documento es?",
-                    "¿El archivo es legible?",
-                    "¿El documento está completo?"
+                    "¿Es este un documento académico oficial?",
+                    "¿El archivo contiene firmas o sellos visibles?",
+                    "¿Desea procesarlo de todos modos?"
                 ],
                 "tool_trace": tool_trace
             }
 
-        # TOOL 3 (LLM)
-        llm_response = extract_with_groq(text)
+        # Procesamiento con Inteligencia Artificial
+        llm_raw_response = extract_with_groq(text)
+        
+      
+        try:
+            extracted_json = json.loads(llm_raw_response)
+        except json.JSONDecodeError:
+       
+            cleaned_text = llm_raw_response.replace("```json", "").replace("```", "").strip()
+            extracted_json = json.loads(cleaned_text)
 
         tool_trace.append({
             "tool": "groq_llm",
-            "reason": "Extracción estructurada con LLM",
+            "reason": "Extracción de entidades mediante Llama 3.1",
             "success": True
         })
-
-        cleaned = llm_response.replace("```json", "").replace("```", "").strip()
-
-        try:
-            extracted = json.loads(cleaned)
-        except:
-            extracted = {"raw": cleaned}
 
         return {
             "status": "success",
             "document_type": doc_type,
             "summary": "Documento procesado correctamente con IA.",
-            "extracted_data": extracted,
+            "extracted_data": extracted_json,
             "warnings": [],
             "needs_clarification": False,
             "clarifying_questions": [],
@@ -174,3 +178,7 @@ async def upload_file(file: UploadFile = File(...)):
             "clarifying_questions": [],
             "tool_trace": tool_trace
         }
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8000)
